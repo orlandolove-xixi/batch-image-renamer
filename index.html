@@ -1,0 +1,1723 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>批量图片重命名工具</title>
+  <!-- 引入外部资源 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+  
+  <!-- Tailwind 配置 -->
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            primary: '#3B82F6',
+            secondary: '#10B981',
+            accent: '#6366F1',
+            danger: '#EF4444',
+            dark: {
+              100: '#374151',
+              200: '#1F2937',
+              300: '#111827',
+              400: '#030712'
+            }
+          },
+          fontFamily: {
+            inter: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          animation: {
+            'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            'bounce-slow': 'bounce 2s infinite',
+          }
+        },
+      }
+    }
+  </script>
+  
+  <!-- 自定义工具类 -->
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .content-auto {
+        content-visibility: auto;
+      }
+      .scrollbar-hide {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+      }
+      .scrollbar-hide::-webkit-scrollbar {
+        display: none;
+      }
+      .text-shadow {
+        text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      }
+      .transition-height {
+        transition: max-height 0.3s ease-in-out;
+      }
+    }
+  </style>
+</head>
+
+<body class="font-inter bg-gray-50 text-gray-800 dark:bg-dark-300 dark:text-gray-100 transition-colors duration-300 min-h-screen flex flex-col">
+  <!-- 顶部导航栏 -->
+  <header class="bg-white dark:bg-dark-200 shadow-md sticky top-0 z-50 transition-colors duration-300">
+    <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+      <div class="flex items-center space-x-2">
+        <i class="fa fa-picture-o text-primary text-2xl"></i>
+        <h1 class="text-xl font-bold text-primary">批量图片重命名工具</h1>
+      </div>
+      
+      <div class="flex items-center space-x-4">
+        <!-- 进度指示器 -->
+        <div class="hidden md:flex items-center space-x-1">
+          <div id="step1-indicator" class="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center">1</div>
+          <div id="line1" class="h-1 flex-1 bg-gray-200 dark:bg-dark-100"></div>
+          <div id="step2-indicator" class="w-8 h-8 rounded-full bg-gray-200 dark:bg-dark-100 text-gray-600 dark:text-gray-400 flex items-center justify-center">2</div>
+          <div id="line2" class="h-1 flex-1 bg-gray-200 dark:bg-dark-100"></div>
+          <div id="step3-indicator" class="w-8 h-8 rounded-full bg-gray-200 dark:bg-dark-100 text-gray-600 dark:text-gray-400 flex items-center justify-center">3</div>
+          <div id="line3" class="h-1 flex-1 bg-gray-200 dark:bg-dark-100"></div>
+          <div id="step4-indicator" class="w-8 h-8 rounded-full bg-gray-200 dark:bg-dark-100 text-gray-600 dark:text-gray-400 flex items-center justify-center">4</div>
+        </div>
+        
+        <!-- 帮助按钮 -->
+        <button id="help-btn" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-dark-100 transition-colors">
+          <i class="fa fa-question-circle text-gray-600 dark:text-gray-400"></i>
+        </button>
+        
+        <!-- 主题切换按钮 -->
+        <button id="theme-toggle" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-dark-100 transition-colors">
+          <i class="fa fa-moon-o dark:hidden text-gray-600"></i>
+          <i class="fa fa-sun-o hidden dark:inline text-yellow-300"></i>
+        </button>
+      </div>
+    </div>
+    
+    <!-- 移动端进度指示器 -->
+    <div class="md:hidden container mx-auto px-4 pb-3">
+      <div class="flex justify-between text-sm text-gray-600 dark:text-gray-400">
+        <span id="step1-text" class="font-medium text-primary">1. 导入数据</span>
+        <span id="step2-text" class="font-medium">2. 上传图片</span>
+        <span id="step3-text" class="font-medium">3. 命名图片</span>
+        <span id="step4-text" class="font-medium">4. 导出图片</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主内容区 -->
+  <main class="flex-1 container mx-auto px-4 py-6">
+    <!-- 欢迎提示 -->
+    <div id="welcome-message" class="bg-blue-50 dark:bg-blue-900/30 border-l-4 border-primary p-4 mb-6 rounded-r-lg">
+      <div class="flex items-start">
+        <i class="fa fa-info-circle text-primary mt-1 mr-3"></i>
+        <div>
+          <h3 class="font-medium text-primary">欢迎使用批量图片重命名工具</h3>
+          <p class="text-sm text-gray-600 dark:text-gray-300 mt-1">请先上传包含学生信息的Excel或CSV表格，然后上传需要重命名的图片</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 步骤1：导入数据 -->
+    <div id="step1" class="mb-8">
+      <h2 class="text-xl font-bold mb-4 flex items-center">
+        <i class="fa fa-file-text-o text-primary mr-2"></i>
+        导入学生信息表格
+      </h2>
+      
+      <div class="bg-white dark:bg-dark-200 rounded-xl shadow p-6 transition-colors duration-300">
+        <!-- 表格上传区域 -->
+        <div id="table-upload-area" class="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-8 text-center hover:border-primary transition-colors duration-300 cursor-pointer">
+          <i class="fa fa-cloud-upload text-5xl text-gray-400 dark:text-gray-500 mb-4"></i>
+          <p class="mb-2">拖放Excel或CSV文件到此处，或点击上传</p>
+          <p class="text-sm text-gray-500 dark:text-gray-400">支持 .xlsx, .xls, .csv 格式</p>
+          <input type="file" id="table-file-input" class="hidden" accept=".xlsx,.xls,.csv" />
+          <button id="browse-table-btn" class="mt-4 bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg transition-colors duration-300">
+            <i class="fa fa-folder-open mr-1"></i> 浏览文件
+          </button>
+        </div>
+        
+        <!-- 表格数据处理区域 (默认隐藏) -->
+        <div id="table-processing-area" class="hidden mt-6">
+          <div class="flex justify-between items-center mb-4">
+            <h3 class="font-semibold text-lg" id="table-filename">表格文件名</h3>
+            <button id="clear-table-btn" class="text-danger hover:text-danger/80 transition-colors">
+              <i class="fa fa-trash mr-1"></i> 清除表格
+            </button>
+          </div>
+          
+          <!-- 字段映射 -->
+          <div class="mb-6">
+            <h4 class="font-medium mb-3">请确认字段映射：</h4>
+            <div class="grid md:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-sm font-medium mb-1">姓名字段</label>
+                <select id="name-field" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-dark-100 focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all">
+                  <option value="">-- 选择字段 --</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-sm font-medium mb-1">身份证号字段</label>
+                <select id="id-field" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-dark-100 focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all">
+                  <option value="">-- 选择字段 --</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          
+          <!-- 表格预览 -->
+          <div class="overflow-x-auto max-h-60 border border-gray-200 dark:border-gray-700 rounded-lg">
+            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+              <thead class="bg-gray-50 dark:bg-dark-100 sticky top-0">
+                <tr id="table-header">
+                  <!-- 动态生成表头 -->
+                </tr>
+              </thead>
+              <tbody id="table-body" class="bg-white dark:bg-dark-200 divide-y divide-gray-200 dark:divide-gray-700">
+                <!-- 动态生成表格内容 -->
+              </tbody>
+            </table>
+          </div>
+          
+          <!-- 继续按钮 -->
+          <div class="mt-6 text-right">
+            <button id="proceed-to-step2" class="bg-primary hover:bg-primary/90 text-white px-6 py-2 rounded-lg transition-colors duration-300 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+              继续到图片上传 <i class="fa fa-arrow-right ml-1"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 步骤2：上传图片 (默认隐藏) -->
+    <div id="step2" class="mb-8 hidden">
+      <h2 class="text-xl font-bold mb-4 flex items-center">
+        <i class="fa fa-picture-o text-primary mr-2"></i>
+        上传图片
+      </h2>
+      
+      <div class="bg-white dark:bg-dark-200 rounded-xl shadow p-6 transition-colors duration-300">
+        <!-- 图片上传区域 -->
+        <div id="image-upload-area" class="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-8 text-center hover:border-primary transition-colors duration-300 cursor-pointer">
+          <i class="fa fa-picture-o text-5xl text-gray-400 dark:text-gray-500 mb-4"></i>
+          <p class="mb-2">拖放图片到此处，或点击上传</p>
+          <p class="text-sm text-gray-500 dark:text-gray-400">支持 JPG, PNG, GIF 等常见图片格式，最多支持50张图片</p>
+          <input type="file" id="image-file-input" class="hidden" accept="image/*" multiple />
+          <button id="browse-image-btn" class="mt-4 bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg transition-colors duration-300">
+            <i class="fa fa-folder-open mr-1"></i> 浏览图片
+          </button>
+        </div>
+        
+        <!-- 上传进度 (默认隐藏) -->
+        <div id="upload-progress-container" class="hidden mt-6">
+          <div class="flex justify-between items-center mb-2">
+            <span id="upload-status-text">正在上传...</span>
+            <span id="upload-percentage">0%</span>
+          </div>
+          <div class="w-full bg-gray-200 dark:bg-dark-100 rounded-full h-2.5">
+            <div id="upload-progress-bar" class="bg-primary h-2.5 rounded-full" style="width: 0%"></div>
+          </div>
+        </div>
+        
+        <!-- 图片预览区域 -->
+        <div class="mt-6">
+          <div class="flex justify-between items-center mb-4">
+            <h3 class="font-semibold text-lg">已上传图片 (<span id="image-count">0</span>)</h3>
+            <div class="flex space-x-2">
+              <button id="select-all-images" class="text-sm bg-gray-100 dark:bg-dark-100 hover:bg-gray-200 dark:hover:bg-dark-100 px-3 py-1 rounded transition-colors">
+                <i class="fa fa-check-square-o mr-1"></i> 全选
+              </button>
+              <button id="deselect-all-images" class="text-sm bg-gray-100 dark:bg-dark-100 hover:bg-gray-200 dark:hover:bg-dark-100 px-3 py-1 rounded transition-colors">
+                <i class="fa fa-square-o mr-1"></i> 取消全选
+              </button>
+              <button id="delete-selected-images" class="text-sm text-danger hover:text-danger/80 px-3 py-1 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                <i class="fa fa-trash mr-1"></i> 删除选中
+              </button>
+            </div>
+          </div>
+          
+          <!-- 图片网格 -->
+          <div id="image-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+            <!-- 动态生成图片预览 -->
+          </div>
+          
+          <!-- 空状态提示 -->
+          <div id="no-images-message" class="text-center py-12 text-gray-500 dark:text-gray-400">
+            <i class="fa fa-picture-o text-4xl mb-3 opacity-30"></i>
+            <p>暂无上传的图片</p>
+          </div>
+        </div>
+        
+        <!-- 步骤导航按钮 -->
+        <div class="mt-6 flex justify-between">
+          <button id="back-to-step1" class="border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-dark-100 px-6 py-2 rounded-lg transition-colors duration-300">
+            <i class="fa fa-arrow-left mr-1"></i> 返回
+          </button>
+          <button id="proceed-to-step3" class="bg-primary hover:bg-primary/90 text-white px-6 py-2 rounded-lg transition-colors duration-300 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+            继续到图片命名 <i class="fa fa-arrow-right ml-1"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 步骤3：图片命名 (默认隐藏) -->
+    <div id="step3" class="mb-8 hidden">
+      <h2 class="text-xl font-bold mb-4 flex items-center">
+        <i class="fa fa-tags text-primary mr-2"></i>
+        图片命名
+      </h2>
+      
+      <div class="grid md:grid-cols-3 gap-6">
+        <!-- 左侧：学生信息标签区 -->
+        <div class="md:col-span-1">
+          <div class="bg-white dark:bg-dark-200 rounded-xl shadow p-6 transition-colors duration-300 h-full">
+            <div class="mb-4">
+              <h3 class="font-semibold text-lg mb-2">学生信息标签</h3>
+              <div class="relative">
+                <input type="text" id="tag-search" placeholder="搜索学生..." class="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-dark-100 focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all">
+                <i class="fa fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+              </div>
+              
+              <!-- 排序选项 -->
+              <div class="mt-3 flex justify-between items-center">
+                <span class="text-sm text-gray-600 dark:text-gray-400">共 <span id="total-students">0</span> 名学生</span>
+                <select id="tag-sort" class="text-sm px-2 py-1 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-dark-100">
+                  <option value="name-asc">按姓名（A-Z）</option>
+                  <option value="name-desc">按姓名（Z-A）</option>
+                </select>
+              </div>
+            </div>
+            
+            <!-- 标签容器 -->
+            <div id="tag-container" class="mt-4 max-h-[calc(100vh-400px)] overflow-y-auto scrollbar-hide space-y-2">
+              <!-- 动态生成标签 -->
+            </div>
+            
+            <!-- 空状态 -->
+            <div id="no-tags-message" class="text-center py-12 text-gray-500 dark:text-gray-400">
+              <i class="fa fa-user-o text-4xl mb-3 opacity-30"></i>
+              <p>没有找到学生信息</p>
+            </div>
+          </div>
+        </div>
+        
+        <!-- 右侧：图片预览和操作区 -->
+        <div class="md:col-span-2">
+          <div class="bg-white dark:bg-dark-200 rounded-xl shadow p-6 transition-colors duration-300">
+            <div class="flex justify-between items-center mb-4">
+              <h3 class="font-semibold text-lg">图片预览</h3>
+              <div>
+                <span class="text-sm text-gray-600 dark:text-gray-400">已选中 <span id="selected-image-count">0</span> 张图片</span>
+                <span class="mx-2 text-gray-400">|</span>
+                <span class="text-sm text-gray-600 dark:text-gray-400">已命名 <span id="named-image-count">0</span> 张图片</span>
+              </div>
+            </div>
+            
+            <!-- 图片网格 -->
+            <div id="naming-image-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+              <!-- 动态生成图片预览 -->
+            </div>
+            
+            <!-- 命名预览 -->
+            <div id="naming-preview" class="mt-6 p-4 bg-gray-50 dark:bg-dark-100 rounded-lg hidden">
+              <h4 class="font-medium mb-2">命名预览：</h4>
+              <div class="flex items-center">
+                <span id="preview-filename" class="font-mono bg-white dark:bg-dark-200 px-3 py-1 rounded border border-gray-200 dark:border-gray-700"></span>
+                <span class="mx-2 text-gray-400">.jpg</span>
+                <button id="apply-name-btn" class="ml-auto bg-secondary hover:bg-secondary/90 text-white px-4 py-1 rounded transition-colors">
+                  <i class="fa fa-check mr-1"></i> 应用此命名
+                </button>
+              </div>
+            </div>
+            
+            <!-- 步骤导航按钮 -->
+            <div class="mt-6 flex justify-between">
+              <button id="back-to-step2" class="border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-dark-100 px-6 py-2 rounded-lg transition-colors duration-300">
+                <i class="fa fa-arrow-left mr-1"></i> 返回
+              </button>
+              <button id="proceed-to-step4" class="bg-primary hover:bg-primary/90 text-white px-6 py-2 rounded-lg transition-colors duration-300 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                继续到导出 <i class="fa fa-arrow-right ml-1"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 步骤4：导出图片 (默认隐藏) -->
+    <div id="step4" class="mb-8 hidden">
+      <h2 class="text-xl font-bold mb-4 flex items-center">
+        <i class="fa fa-download text-primary mr-2"></i>
+        导出图片
+      </h2>
+      
+      <div class="bg-white dark:bg-dark-200 rounded-xl shadow p-6 transition-colors duration-300">
+        <div class="text-center mb-8">
+          <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-green-100 dark:bg-green-900/30 text-secondary mb-4">
+            <i class="fa fa-check text-2xl"></i>
+          </div>
+          <h3 class="text-xl font-semibold mb-2">准备导出</h3>
+          <p class="text-gray-600 dark:text-gray-400">您已完成图片命名，共处理 <span id="export-image-count">0</span> 张图片</p>
+        </div>
+        
+        <!-- 导出选项 -->
+        <div class="max-w-md mx-auto bg-gray-50 dark:bg-dark-100 rounded-lg p-6 mb-8">
+          <h4 class="font-medium mb-4">导出设置</h4>
+          
+          <div class="mb-4">
+            <label class="flex items-center">
+              <input type="checkbox" id="zip-compression" class="form-checkbox h-5 w-5 text-primary rounded" checked>
+              <span class="ml-2">打包为ZIP文件</span>
+            </label>
+          </div>
+          
+          <div class="mb-4">
+            <label class="flex items-center">
+              <input type="checkbox" id="preserve-format" class="form-checkbox h-5 w-5 text-primary rounded" checked>
+              <span class="ml-2">保留原始图片格式</span>
+            </label>
+          </div>
+          
+          <div class="mb-6">
+            <label class="block text-sm font-medium mb-1">ZIP文件名</label>
+            <input type="text" id="zip-filename" value="重命名图片" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-dark-200 focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all">
+          </div>
+          
+          <!-- 导出按钮 -->
+          <button id="export-btn" class="w-full bg-secondary hover:bg-secondary/90 text-white py-3 rounded-lg transition-colors duration-300 flex items-center justify-center">
+            <i class="fa fa-download mr-2"></i> 开始导出
+          </button>
+        </div>
+        
+        <!-- 导出进度 (默认隐藏) -->
+        <div id="export-progress-container" class="hidden">
+          <div class="flex justify-between items-center mb-2">
+            <span id="export-status-text">正在准备导出...</span>
+            <span id="export-percentage">0%</span>
+          </div>
+          <div class="w-full bg-gray-200 dark:bg-dark-100 rounded-full h-2.5">
+            <div id="export-progress-bar" class="bg-secondary h-2.5 rounded-full" style="width: 0%"></div>
+          </div>
+        </div>
+        
+        <!-- 导出完成 (默认隐藏) -->
+        <div id="export-complete" class="hidden text-center py-6">
+          <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-green-100 dark:bg-green-900/30 text-secondary mb-4">
+            <i class="fa fa-check text-2xl"></i>
+          </div>
+          <h3 class="text-xl font-semibold mb-2">导出完成！</h3>
+          <p class="text-gray-600 dark:text-gray-400 mb-4">您的图片已成功导出</p>
+          <a id="download-link" href="#" class="inline-flex items-center bg-primary hover:bg-primary/90 text-white px-6 py-2 rounded-lg transition-colors duration-300" download>
+            <i class="fa fa-download mr-2"></i> 下载文件
+          </a>
+        </div>
+        
+        <!-- 步骤导航按钮 -->
+        <div class="mt-6 flex justify-between">
+          <button id="back-to-step3" class="border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-dark-100 px-6 py-2 rounded-lg transition-colors duration-300">
+            <i class="fa fa-arrow-left mr-1"></i> 返回
+          </button>
+          <button id="restart-process" class="bg-gray-100 dark:bg-dark-100 hover:bg-gray-200 dark:hover:bg-dark-100 px-6 py-2 rounded-lg transition-colors duration-300">
+            重新开始 <i class="fa fa-refresh ml-1"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 帮助模态框 (默认隐藏) -->
+  <div id="help-modal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden">
+    <div class="bg-white dark:bg-dark-200 rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto m-4">
+      <div class="p-6 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
+        <h2 class="text-xl font-bold">使用帮助</h2>
+        <button id="close-help-btn" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
+          <i class="fa fa-times text-xl"></i>
+        </button>
+      </div>
+      
+      <div class="p-6">
+        <div class="mb-6">
+          <h3 class="text-lg font-semibold mb-3">使用流程</h3>
+          <ol class="list-decimal pl-5 space-y-2">
+            <li>导入包含学生信息的Excel或CSV表格</li>
+            <li>上传需要重命名的图片</li>
+            <li>为图片分配学生信息标签进行命名</li>
+            <li>导出重命名后的图片</li>
+          </ol>
+        </div>
+        
+        <div class="mb-6">
+          <h3 class="text-lg font-semibold mb-3">表格格式要求</h3>
+          <p class="mb-2">表格应包含至少以下信息：</p>
+          <ul class="list-disc pl-5 space-y-1">
+            <li>学生姓名</li>
+            <li>身份证号或其他唯一标识符</li>
+          </ul>
+          <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">系统会自动识别可能的字段，但您也可以手动指定字段映射。</p>
+        </div>
+        
+        <div class="mb-6">
+          <h3 class="text-lg font-semibold mb-3">图片操作技巧</h3>
+          <ul class="list-disc pl-5 space-y-1">
+            <li>按住Ctrl键可以多选图片</li>
+            <li>点击学生标签可以为选中的图片应用命名</li>
+            <li>已命名的图片会显示对应的学生信息</li>
+          </ul>
+        </div>
+        
+        <div>
+          <h3 class="text-lg font-semibold mb-3">导出选项</h3>
+          <p>您可以选择是否将图片打包为ZIP文件，系统会保留原始图片格式和质量。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 通知组件 (默认隐藏) -->
+  <div id="notification" class="fixed bottom-4 right-4 bg-white dark:bg-dark-200 shadow-lg rounded-lg p-4 transform translate-y-20 opacity-0 transition-all duration-300 max-w-sm z-50 flex items-start">
+    <div id="notification-icon" class="mr-3 text-xl"></div>
+    <div class="flex-1">
+      <h4 id="notification-title" class="font-semibold"></h4>
+      <p id="notification-message" class="text-sm text-gray-600 dark:text-gray-400 mt-1"></p>
+    </div>
+    <button id="close-notification" class="ml-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
+      <i class="fa fa-times"></i>
+    </button>
+  </div>
+
+  <!-- 页脚 -->
+  <footer class="bg-white dark:bg-dark-200 py-4 shadow-inner transition-colors duration-300">
+    <div class="container mx-auto px-4 text-center text-gray-600 dark:text-gray-400 text-sm">
+      <p>批量图片重命名工具 &copy; 2023</p>
+    </div>
+  </footer>
+
+  <!-- JavaScript 代码 -->
+  <script>
+    // 全局状态管理
+    const state = {
+      step: 1,
+      tableData: null,
+      fileName: null,
+      nameField: '',
+      idField: '',
+      students: [],
+      images: [],
+      selectedImageIds: new Set(),
+      currentNaming: null
+    };
+
+    // DOM 元素引用
+    const elements = {
+      // 步骤容器
+      step1: document.getElementById('step1'),
+      step2: document.getElementById('step2'),
+      step3: document.getElementById('step3'),
+      step4: document.getElementById('step4'),
+      
+      // 步骤指示器
+      step1Indicator: document.getElementById('step1-indicator'),
+      step2Indicator: document.getElementById('step2-indicator'),
+      step3Indicator: document.getElementById('step3-indicator'),
+      step4Indicator: document.getElementById('step4-indicator'),
+      line1: document.getElementById('line1'),
+      line2: document.getElementById('line2'),
+      line3: document.getElementById('line3'),
+      step1Text: document.getElementById('step1-text'),
+      step2Text: document.getElementById('step2-text'),
+      step3Text: document.getElementById('step3-text'),
+      step4Text: document.getElementById('step4-text'),
+      
+      // 表格上传
+      tableUploadArea: document.getElementById('table-upload-area'),
+      tableFileInput: document.getElementById('table-file-input'),
+      browseTableBtn: document.getElementById('browse-table-btn'),
+      tableProcessingArea: document.getElementById('table-processing-area'),
+      tableFilename: document.getElementById('table-filename'),
+      clearTableBtn: document.getElementById('clear-table-btn'),
+      nameField: document.getElementById('name-field'),
+      idField: document.getElementById('id-field'),
+      tableHeader: document.getElementById('table-header'),
+      tableBody: document.getElementById('table-body'),
+      proceedToStep2: document.getElementById('proceed-to-step2'),
+      
+      // 图片上传
+      imageUploadArea: document.getElementById('image-upload-area'),
+      imageFileInput: document.getElementById('image-file-input'),
+      browseImageBtn: document.getElementById('browse-image-btn'),
+      uploadProgressContainer: document.getElementById('upload-progress-container'),
+      uploadStatusText: document.getElementById('upload-status-text'),
+      uploadPercentage: document.getElementById('upload-percentage'),
+      uploadProgressBar: document.getElementById('upload-progress-bar'),
+      imageCount: document.getElementById('image-count'),
+      selectAllImages: document.getElementById('select-all-images'),
+      deselectAllImages: document.getElementById('deselect-all-images'),
+      deleteSelectedImages: document.getElementById('delete-selected-images'),
+      imageGrid: document.getElementById('image-grid'),
+      noImagesMessage: document.getElementById('no-images-message'),
+      backToStep1: document.getElementById('back-to-step1'),
+      proceedToStep3: document.getElementById('proceed-to-step3'),
+      
+      // 图片命名
+      tagSearch: document.getElementById('tag-search'),
+      totalStudents: document.getElementById('total-students'),
+      tagSort: document.getElementById('tag-sort'),
+      tagContainer: document.getElementById('tag-container'),
+      noTagsMessage: document.getElementById('no-tags-message'),
+      selectedImageCount: document.getElementById('selected-image-count'),
+      namedImageCount: document.getElementById('named-image-count'),
+      namingImageGrid: document.getElementById('naming-image-grid'),
+      namingPreview: document.getElementById('naming-preview'),
+      previewFilename: document.getElementById('preview-filename'),
+      applyNameBtn: document.getElementById('apply-name-btn'),
+      backToStep2: document.getElementById('back-to-step2'),
+      proceedToStep4: document.getElementById('proceed-to-step4'),
+      
+      // 导出图片
+      exportImageCount: document.getElementById('export-image-count'),
+      zipCompression: document.getElementById('zip-compression'),
+      preserveFormat: document.getElementById('preserve-format'),
+      zipFilename: document.getElementById('zip-filename'),
+      exportBtn: document.getElementById('export-btn'),
+      exportProgressContainer: document.getElementById('export-progress-container'),
+      exportStatusText: document.getElementById('export-status-text'),
+      exportPercentage: document.getElementById('export-percentage'),
+      exportProgressBar: document.getElementById('export-progress-bar'),
+      exportComplete: document.getElementById('export-complete'),
+      downloadLink: document.getElementById('download-link'),
+      backToStep3: document.getElementById('back-to-step3'),
+      restartProcess: document.getElementById('restart-process'),
+      
+      // 其他
+      welcomeMessage: document.getElementById('welcome-message'),
+      helpBtn: document.getElementById('help-btn'),
+      helpModal: document.getElementById('help-modal'),
+      closeHelpBtn: document.getElementById('close-help-btn'),
+      themeToggle: document.getElementById('theme-toggle'),
+      notification: document.getElementById('notification'),
+      notificationIcon: document.getElementById('notification-icon'),
+      notificationTitle: document.getElementById('notification-title'),
+      notificationMessage: document.getElementById('notification-message'),
+      closeNotification: document.getElementById('close-notification')
+    };
+
+    // 初始化应用
+    function init() {
+      // 检查深色模式偏好
+      if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+      
+      // 绑定事件监听器
+      bindEvents();
+    }
+
+    // 绑定事件监听器
+    function bindEvents() {
+      // 表格上传相关
+      elements.tableUploadArea.addEventListener('click', () => elements.tableFileInput.click());
+      elements.browseTableBtn.addEventListener('click', () => elements.tableFileInput.click());
+      elements.tableFileInput.addEventListener('change', handleTableUpload);
+      elements.tableUploadArea.addEventListener('dragover', handleDragOver);
+      elements.tableUploadArea.addEventListener('drop', handleTableDrop);
+      elements.clearTableBtn.addEventListener('click', clearTableData);
+      elements.nameField.addEventListener('change', validateFieldMapping);
+      elements.idField.addEventListener('change', validateFieldMapping);
+      elements.proceedToStep2.addEventListener('click', () => goToStep(2));
+      
+      // 图片上传相关
+      elements.imageUploadArea.addEventListener('click', () => elements.imageFileInput.click());
+      elements.browseImageBtn.addEventListener('click', () => elements.imageFileInput.click());
+      elements.imageFileInput.addEventListener('change', handleImageUpload);
+      elements.imageUploadArea.addEventListener('dragover', handleDragOver);
+      elements.imageUploadArea.addEventListener('drop', handleImageDrop);
+      elements.selectAllImages.addEventListener('click', selectAllImages);
+      elements.deselectAllImages.addEventListener('click', deselectAllImages);
+      elements.deleteSelectedImages.addEventListener('click', deleteSelectedImages);
+      elements.backToStep1.addEventListener('click', () => goToStep(1));
+      elements.proceedToStep3.addEventListener('click', () => goToStep(3));
+      
+      // 图片命名相关
+      elements.tagSearch.addEventListener('input', filterTags);
+      elements.tagSort.addEventListener('change', sortTags);
+      elements.applyNameBtn.addEventListener('click', applyNaming);
+      elements.backToStep2.addEventListener('click', () => goToStep(2));
+      elements.proceedToStep4.addEventListener('click', () => goToStep(4));
+      
+      // 导出图片相关
+      elements.exportBtn.addEventListener('click', exportImages);
+      elements.backToStep3.addEventListener('click', () => goToStep(3));
+      elements.restartProcess.addEventListener('click', restartProcess);
+      
+      // 其他
+      elements.helpBtn.addEventListener('click', () => elements.helpModal.classList.remove('hidden'));
+      elements.closeHelpBtn.addEventListener('click', () => elements.helpModal.classList.add('hidden'));
+      elements.helpModal.addEventListener('click', (e) => {
+        if (e.target === elements.helpModal) elements.helpModal.classList.add('hidden');
+      });
+      elements.themeToggle.addEventListener('click', toggleTheme);
+      elements.closeNotification.addEventListener('click', hideNotification);
+    }
+
+    // 处理拖放事件
+    function handleDragOver(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.currentTarget.classList.add('border-primary');
+    }
+
+    // 处理表格拖放
+    function handleTableDrop(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      elements.tableUploadArea.classList.remove('border-primary');
+      
+      if (e.dataTransfer.files.length) {
+        const file = e.dataTransfer.files[0];
+        if (file.type.includes('excel') || file.name.endsWith('.csv')) {
+          processTableFile(file);
+        } else {
+          showNotification('错误', '请上传Excel或CSV格式的文件', 'error');
+        }
+      }
+    }
+
+    // 处理图片拖放
+    function handleImageDrop(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      elements.imageUploadArea.classList.remove('border-primary');
+      
+      if (e.dataTransfer.files.length) {
+        let files = Array.from(e.dataTransfer.files).filter(file => file.type.startsWith('image/'));
+        
+        // 限制最多上传50张图片
+        if (files.length > 50) {
+          files = files.slice(0, 50);
+          showNotification('提示', '已自动选择前50张图片进行上传', 'info');
+        }
+        
+        if (files.length) {
+          uploadImages(files);
+        } else {
+          showNotification('错误', '请上传图片文件', 'error');
+        }
+      }
+    }
+
+    // 处理表格上传
+    function handleTableUpload(e) {
+      if (e.target.files.length) {
+        const file = e.target.files[0];
+        processTableFile(file);
+      }
+    }
+
+    // 处理图片上传
+    function handleImageUpload(e) {
+      if (e.target.files.length) {
+        let files = Array.from(e.target.files).filter(file => file.type.startsWith('image/'));
+        
+        // 限制最多上传50张图片
+        if (files.length > 50) {
+          files = files.slice(0, 50);
+          showNotification('提示', '已自动选择前50张图片进行上传', 'info');
+        }
+        
+        if (files.length) {
+          uploadImages(files);
+        } else {
+          showNotification('错误', '请上传图片文件', 'error');
+        }
+      }
+    }
+
+    // 处理表格文件
+    function processTableFile(file) {
+      state.fileName = file.name;
+      elements.tableFilename.textContent = file.name;
+      
+      const reader = new FileReader();
+      
+      reader.onload = function(e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheetName = workbook.SheetNames[0];
+          const worksheet = workbook.Sheets[firstSheetName];
+          state.tableData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+          
+          // 显示表格处理区域
+          elements.tableUploadArea.classList.add('hidden');
+          elements.tableProcessingArea.classList.remove('hidden');
+          
+          // 填充表格预览
+          populateTablePreview();
+          
+          // 填充字段选择下拉框
+          populateFieldSelects();
+          
+          // 尝试自动识别字段
+          autoDetectFields();
+          
+          showNotification('成功', '表格上传成功', 'success');
+        } catch (error) {
+          console.error('Error processing table:', error);
+          showNotification('错误', '处理表格时发生错误', 'error');
+        }
+      };
+      
+      if (file.name.endsWith('.csv')) {
+        reader.readAsText(file);
+      } else {
+        reader.readAsArrayBuffer(file);
+      }
+    }
+
+    // 填充表格预览
+    function populateTablePreview() {
+      if (!state.tableData || state.tableData.length === 0) return;
+      
+      // 清空表格
+      elements.tableHeader.innerHTML = '';
+      elements.tableBody.innerHTML = '';
+      
+      // 创建表头
+      const headers = state.tableData[0];
+      headers.forEach(header => {
+        const th = document.createElement('th');
+        th.textContent = header;
+        th.className = 'px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider';
+        elements.tableHeader.appendChild(th);
+      });
+      
+      // 创建表格内容（最多显示5行）
+      const rowsToShow = Math.min(5, state.tableData.length - 1);
+      for (let i = 1; i <= rowsToShow; i++) {
+        const rowData = state.tableData[i];
+        const tr = document.createElement('tr');
+        tr.className = i % 2 === 0 ? 'bg-gray-50 dark:bg-dark-100/50' : '';
+        
+        rowData.forEach(cellData => {
+          const td = document.createElement('td');
+          td.textContent = cellData;
+          td.className = 'px-4 py-3 whitespace-nowrap text-sm';
+          tr.appendChild(td);
+        });
+        
+        elements.tableBody.appendChild(tr);
+      }
+    }
+
+    // 填充字段选择下拉框
+    function populateFieldSelects() {
+      if (!state.tableData || state.tableData.length === 0) return;
+      
+      // 清空现有选项
+      elements.nameField.innerHTML = '<option value="">-- 选择字段 --</option>';
+      elements.idField.innerHTML = '<option value="">-- 选择字段 --</option>';
+      
+      // 添加新选项
+      const headers = state.tableData[0];
+      headers.forEach((header, index) => {
+        const nameOption = document.createElement('option');
+        nameOption.value = index;
+        nameOption.textContent = header;
+        elements.nameField.appendChild(nameOption);
+        
+        const idOption = document.createElement('option');
+        idOption.value = index;
+        idOption.textContent = header;
+        elements.idField.appendChild(idOption);
+      });
+    }
+
+    // 自动识别字段
+    function autoDetectFields() {
+      if (!state.tableData || state.tableData.length === 0) return;
+      
+      const headers = state.tableData[0];
+      let nameIndex = -1;
+      let idIndex = -1;
+      
+      // 尝试识别姓名字段
+      headers.forEach((header, index) => {
+        const headerLower = header.toLowerCase();
+        if (headerLower.includes('name') || headerLower.includes('姓名')) {
+          nameIndex = index;
+        }
+        
+        // 尝试识别身份证号字段
+        if (headerLower.includes('id') || headerLower.includes('身份证') || headerLower.includes('学号')) {
+          idIndex = index;
+        }
+      });
+      
+      // 设置识别到的字段
+      if (nameIndex !== -1) {
+        elements.nameField.value = nameIndex;
+        state.nameField = nameIndex;
+      }
+      
+      if (idIndex !== -1) {
+        elements.idField.value = idIndex;
+        state.idField = idIndex;
+      }
+      
+      // 验证字段映射
+      validateFieldMapping();
+    }
+
+    // 验证字段映射
+    function validateFieldMapping() {
+      state.nameField = elements.nameField.value;
+      state.idField = elements.idField.value;
+      
+      // 启用/禁用继续按钮
+      elements.proceedToStep2.disabled = !(state.nameField && state.idField);
+      
+      // 如果字段已映射，创建学生数据
+      if (state.nameField && state.idField) {
+        createStudentData();
+      }
+    }
+
+    // 创建学生数据
+    function createStudentData() {
+      if (!state.tableData || state.tableData.length <= 1) return;
+      
+      state.students = [];
+      
+      // 从表格数据创建学生对象
+      for (let i = 1; i < state.tableData.length; i++) {
+        const row = state.tableData[i];
+        const name = row[state.nameField] || '';
+        const id = row[state.idField] || '';
+        
+        if (name && id) {
+          state.students.push({
+            id: `student-${i}`,
+            name,
+            idNumber: id,
+            displayName: `${name}-${id}`
+          });
+        }
+      }
+      
+      // 更新学生计数
+      elements.totalStudents.textContent = state.students.length;
+    }
+
+    // 清除表格数据
+    function clearTableData() {
+      state.tableData = null;
+      state.fileName = null;
+      state.nameField = '';
+      state.idField = '';
+      state.students = [];
+      
+      // 重置UI
+      elements.tableFileInput.value = '';
+      elements.tableProcessingArea.classList.add('hidden');
+      elements.tableUploadArea.classList.remove('hidden');
+      elements.nameField.innerHTML = '<option value="">-- 选择字段 --</option>';
+      elements.idField.innerHTML = '<option value="">-- 选择字段 --</option>';
+      elements.tableHeader.innerHTML = '';
+      elements.tableBody.innerHTML = '';
+      elements.proceedToStep2.disabled = true;
+      
+      showNotification('信息', '表格数据已清除', 'info');
+    }
+
+    // 上传图片
+    function uploadImages(files) {
+      // 显示上传进度
+      elements.uploadProgressContainer.classList.remove('hidden');
+      elements.uploadStatusText.textContent = '正在上传...';
+      elements.uploadPercentage.textContent = '0%';
+      elements.uploadProgressBar.style.width = '0%';
+      
+      let completed = 0;
+      const total = files.length;
+      
+      // 上传图片时使用队列处理，避免同时处理过多图片导致性能问题
+      const imageQueue = [...files];
+      let currentIndex = 0;
+      
+      // 处理队列中的图片
+      function processNextImage() {
+        if (currentIndex >= imageQueue.length) {
+          // 所有图片处理完成
+          elements.uploadStatusText.textContent = '上传完成';
+          
+          // 隐藏进度条（延迟1秒）
+          setTimeout(() => {
+            elements.uploadProgressContainer.classList.add('hidden');
+          }, 1000);
+          
+          // 更新图片网格
+          updateImageGrid();
+          
+          // 检查是否可以继续到下一步
+          checkStep3Availability();
+          
+          showNotification('成功', `已上传 ${total} 张图片`, 'success');
+          return;
+        }
+        
+        const file = imageQueue[currentIndex];
+        
+        // 更新进度
+        const progress = Math.round((currentIndex / total) * 100);
+        elements.uploadPercentage.textContent = `${progress}%`;
+        elements.uploadProgressBar.style.width = `${progress}%`;
+        elements.uploadStatusText.textContent = `正在处理第 ${currentIndex + 1}/${total} 张图片`;
+        
+        // 使用Web Worker处理大图片的压缩（这里简化为直接调用压缩函数）
+        compressImage(file).then(({originalSrc, compressedSrc}) => {
+          // 创建唯一ID
+          const imageId = `image-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+          
+          // 添加到图片数组，同时保存原始和压缩的图片数据
+          state.images.push({
+            id: imageId,
+            file: file,
+            src: compressedSrc, // 压缩后的图片用于预览
+            originalSrc: originalSrc, // 原始图片数据用于导出
+            name: file.name,
+            studentId: null,
+            studentName: null,
+            studentIdNumber: null,
+            selected: false
+          });
+          
+          // 处理下一张图片
+          currentIndex++;
+          processNextImage();
+        }).catch(error => {
+          console.error('图片压缩失败:', error);
+          // 即使压缩失败也继续处理下一张图片
+          currentIndex++;
+          processNextImage();
+        });
+      }
+      
+      // 开始处理队列中的第一张图片
+      processNextImage();
+    }
+
+    // 更新图片网格
+    function updateImageGrid() {
+      // 更新图片计数
+      elements.imageCount.textContent = state.images.length;
+      
+      // 显示/隐藏空状态
+      if (state.images.length === 0) {
+        elements.noImagesMessage.classList.remove('hidden');
+        elements.imageGrid.classList.add('hidden');
+      } else {
+        elements.noImagesMessage.classList.add('hidden');
+        elements.imageGrid.classList.remove('hidden');
+        elements.namingImageGrid.classList.remove('hidden');
+      }
+      
+      // 清空网格
+      elements.imageGrid.innerHTML = '';
+      elements.namingImageGrid.innerHTML = '';
+      
+      // 添加图片
+      state.images.forEach(image => {
+        // 为步骤2创建图片元素
+        const imgElementStep2 = createImageElement(image, true);
+        elements.imageGrid.appendChild(imgElementStep2);
+        
+        // 为步骤3创建图片元素
+        const imgElementStep3 = createImageElement(image, false);
+        elements.namingImageGrid.appendChild(imgElementStep3);
+      });
+    }
+    
+    // 压缩图片函数
+    function compressImage(file, maxWidth = 800, maxHeight = 600, quality = 0.8) {
+      return new Promise((resolve) => {
+        // 创建图片对象
+        const img = new Image();
+        const reader = new FileReader();
+        
+        reader.onload = (e) => {
+          img.src = e.target.result;
+          
+          img.onload = () => {
+            // 创建canvas用于压缩
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            
+            // 计算压缩后的尺寸，保持比例
+            let newWidth = img.width;
+            let newHeight = img.height;
+            
+            if (img.width > maxWidth) {
+              const ratio = maxWidth / img.width;
+              newWidth = maxWidth;
+              newHeight = img.height * ratio;
+            }
+            
+            if (newHeight > maxHeight) {
+              const ratio = maxHeight / newHeight;
+              newHeight = maxHeight;
+              newWidth = newWidth * ratio;
+            }
+            
+            // 设置canvas尺寸
+            canvas.width = newWidth;
+            canvas.height = newHeight;
+            
+            // 绘制图片
+            ctx.drawImage(img, 0, 0, newWidth, newHeight);
+            
+            // 将canvas内容转换为图片数据URL
+            canvas.toBlob((blob) => {
+              // 读取压缩后的图片数据
+              const compressedReader = new FileReader();
+              compressedReader.onload = (event) => {
+                resolve({
+                  originalSrc: img.src, // 保留原始数据用于导出
+                  compressedSrc: event.target.result // 压缩后的图片用于预览
+                });
+              };
+              compressedReader.readAsDataURL(blob);
+            }, file.type, quality);
+          };
+        };
+        
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // 创建图片元素
+    function createImageElement(image, isStep2) {
+      const container = document.createElement('div');
+      container.className = `relative group rounded-lg overflow-hidden shadow ${image.selected ? 'ring-2 ring-primary' : 'ring-1 ring-gray-200 dark:ring-gray-700 hover:ring-primary'} transition-all duration-200`;
+      container.dataset.id = image.id;
+      
+      // 图片
+      const img = document.createElement('img');
+      // 创建图片加载状态容器
+      const loadingContainer = document.createElement('div');
+      loadingContainer.className = 'absolute inset-0 bg-gray-100 dark:bg-dark-200 flex items-center justify-center z-0';
+      loadingContainer.innerHTML = '<i class="fa fa-circle-o-notch fa-spin text-gray-400 text-2xl"></i>';
+      
+      // 设置图片加载完成事件
+      img.onload = function() {
+        // 图片加载完成后隐藏加载状态
+        loadingContainer.classList.add('hidden');
+      };
+      
+      img.src = image.src;
+      img.alt = image.name;
+      img.className = 'w-full h-40 object-cover relative z-10';
+      img.loading = 'lazy'; // 延迟加载，优化性能
+      
+      // 加载失败处理
+      img.onerror = function() {
+        this.src = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iIzY2NiIgZD0iTTEyIDJDNi40OCAyIDIgNi40OCAyIDEyczQuNDggMTAgMTAgMTAgMTAtNC40OCAxMC0xMC00LjQ4LTEwLTEwLTEwem0wIDE4YzQuNDIgMCA4LTYuNTggOC0xMFMxNi40MiA0IDEyIDRDMTEuNDIgNCAxMSA0LjE0IDExLjAwMyA0LjE1NyA4Ljk5OCA1LjY5MyA3LjQ1NyA4LjAwMiA3LjQ0MyA4LjAwMiA3LjE0NyA4LjA1IDYuODUzIDguMTM4IDYuNjA2IDcuNDYgNy4xMzggNi45MDIgOC45OTcgNi45MDIgMTAuNSA2LjkwMiAxMC41IDEwLjUgMTAuNSAxMiA2LjQyIDEyIDEyIDEyIDEyLTQuNTggMTItMTB6bTAgLTMuOWMtLjU1IDAtMS4wMDItLjQ1Mi0xLjAwMi0xLjAwMSAwLS41NDkuNDUyLTEuMDAxIDEuMDAyLTEuMDAxcyAxLjAwMi40NTIgMS4wMDIgMS4wMDEgMCAuNTUtLjQ1MiAxLjAwMS0xLjAwMiAxLjAwMXptMy45OTggLTguMDAxYy0uMzE0IDAtLjU5OC4yODQtLjU5OC41OTggMCAuMzE0LjI4NC41OTguNTk4LjU5OGMuMzE0IDAgLjU5OC0uMjg0LjU5OC0uNTk4IDAtLjMxNC0uMjg0LS41OTgtLjU5OC0uNTk4ek05LjAwMiAxNS41YzAtLjg4LjcxLTEuNiAxLjYtMS42czEuNi43MiAxLjYuNiAwIC44OC0uNzEgMS42LTEuNiAxLjZ6Ii8+PC9zdmc+';
+      };
+      
+      // 选择复选框
+      const checkbox = document.createElement('div');
+      checkbox.className = `absolute top-2 left-2 w-5 h-5 rounded border ${image.selected ? 'bg-primary border-primary' : 'bg-white/80 dark:bg-dark-200/80 border-gray-300 dark:border-gray-600'} flex items-center justify-center cursor-pointer z-10`;
+      checkbox.innerHTML = image.selected ? '<i class="fa fa-check text-white text-xs"></i>' : '';
+      
+      // 图片名称
+      const nameContainer = document.createElement('div');
+      nameContainer.className = 'absolute bottom-0 left-0 right-0 bg-black/60 text-white p-2 text-xs truncate';
+      
+      const nameText = document.createElement('span');
+      
+      // 如果是步骤3且已命名，显示学生信息
+      if (!isStep2 && image.studentId) {
+        nameText.textContent = `${image.studentName}-${image.studentIdNumber}`;
+        
+        // 添加已命名标记
+        const badge = document.createElement('span');
+        badge.className = 'absolute top-2 right-2 bg-green-500 text-white text-xs px-1.5 py-0.5 rounded-full';
+        badge.textContent = '已命名';
+        container.appendChild(badge);
+      } else {
+        nameText.textContent = image.name;
+      }
+      
+      nameContainer.appendChild(nameText);
+      
+      // 删除按钮（仅步骤2显示）
+      if (isStep2) {
+        const deleteBtn = document.createElement('button');
+        deleteBtn.className = 'absolute top-2 right-2 w-5 h-5 bg-red-500/80 hover:bg-red-600 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity';
+        deleteBtn.innerHTML = '<i class="fa fa-times text-xs"></i>';
+        deleteBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          deleteImage(image.id);
+        });
+        container.appendChild(deleteBtn);
+      }
+      
+      // 点击事件 - 选择/取消选择图片
+      container.addEventListener('click', (e) => {
+        // 检查是否按住Ctrl键
+        const isCtrlKey = e.ctrlKey || e.metaKey;
+        
+        // 如果不是按住Ctrl键并且已有选中项，则先取消所有选中
+        if (!isCtrlKey && state.selectedImageIds.size > 0) {
+          deselectAllImages();
+        }
+        
+        // 切换选择状态
+        toggleImageSelection(image.id);
+      });
+      
+      // 组装元素
+      container.appendChild(loadingContainer);
+      container.appendChild(img);
+      container.appendChild(checkbox);
+      container.appendChild(nameContainer);
+      
+      return container;
+    }
+
+    // 切换图片选择状态
+    function toggleImageSelection(imageId) {
+      const image = state.images.find(img => img.id === imageId);
+      if (!image) return;
+      
+      // 切换选择状态
+      image.selected = !image.selected;
+      
+      // 更新选中ID集合
+      if (image.selected) {
+        state.selectedImageIds.add(imageId);
+      } else {
+        state.selectedImageIds.delete(imageId);
+      }
+      
+      // 更新UI
+      updateImageGrid();
+      
+      // 检查是否可以继续到下一步
+      checkStep3Availability();
+      
+      // 如果在步骤3，检查是否可以继续到步骤4
+      if (state.step === 3) {
+        checkStep4Availability();
+      }
+    }
+
+    // 全选图片
+    function selectAllImages() {
+      state.images.forEach(image => {
+        image.selected = true;
+        state.selectedImageIds.add(image.id);
+      });
+      
+      // 更新UI
+      updateImageGrid();
+      
+      // 检查是否可以继续到下一步
+      checkStep3Availability();
+      
+      // 如果在步骤3，检查是否可以继续到步骤4
+      if (state.step === 3) {
+        checkStep4Availability();
+      }
+    }
+
+    // 取消全选图片
+    function deselectAllImages() {
+      state.images.forEach(image => {
+        image.selected = false;
+      });
+      
+      state.selectedImageIds.clear();
+      
+      // 更新UI
+      updateImageGrid();
+      
+      // 隐藏命名预览
+      elements.namingPreview.classList.add('hidden');
+      state.currentNaming = null;
+      
+      // 检查是否可以继续到下一步
+      checkStep3Availability();
+      
+      // 如果在步骤3，检查是否可以继续到步骤4
+      if (state.step === 3) {
+        checkStep4Availability();
+      }
+    }
+
+    // 删除选中图片
+    function deleteSelectedImages() {
+      if (state.selectedImageIds.size === 0) return;
+      
+      // 过滤掉选中的图片
+      state.images = state.images.filter(image => !state.selectedImageIds.has(image.id));
+      
+      // 清空选中ID集合
+      state.selectedImageIds.clear();
+      
+      // 更新UI
+      updateImageGrid();
+      
+      // 检查是否可以继续到下一步
+      checkStep3Availability();
+      
+      showNotification('成功', '已删除选中的图片', 'success');
+    }
+
+    // 删除单张图片
+    function deleteImage(imageId) {
+      // 过滤掉要删除的图片
+      state.images = state.images.filter(image => image.id !== imageId);
+      
+      // 从选中集合中移除
+      state.selectedImageIds.delete(imageId);
+      
+      // 更新UI
+      updateImageGrid();
+      
+      // 检查是否可以继续到下一步
+      checkStep3Availability();
+      
+      showNotification('成功', '图片已删除', 'success');
+    }
+
+    // 更新选中图片计数
+    function updateSelectedImageCount() {
+      elements.selectedImageCount.textContent = state.selectedImageIds.size;
+      
+      // 启用/禁用删除按钮
+      elements.deleteSelectedImages.disabled = state.selectedImageIds.size === 0;
+    }
+
+    // 更新已命名图片计数
+    function updateNamedImageCount() {
+      const namedCount = state.images.filter(image => image.studentId).length;
+      elements.namedImageCount.textContent = namedCount;
+      elements.exportImageCount.textContent = namedCount;
+      
+      // 检查是否可以继续到步骤4
+      checkStep4Availability();
+    }
+
+    // 检查步骤3是否可用
+    function checkStep3Availability() {
+      elements.proceedToStep3.disabled = state.images.length === 0;
+    }
+
+    // 检查步骤4是否可用
+    function checkStep4Availability() {
+      const namedCount = state.images.filter(image => image.studentId).length;
+      elements.proceedToStep4.disabled = namedCount === 0;
+    }
+
+    // 过滤标签
+    function filterTags() {
+      const searchTerm = elements.tagSearch.value.toLowerCase();
+      renderTags(state.students.filter(student => 
+        student.name.toLowerCase().includes(searchTerm) || 
+        student.idNumber.toLowerCase().includes(searchTerm)
+      ));
+    }
+
+    // 排序标签
+    function sortTags() {
+      const sortType = elements.tagSort.value;
+      let sortedStudents = [...state.students];
+      
+      switch (sortType) {
+        case 'name-asc':
+          sortedStudents.sort((a, b) => a.name.localeCompare(b.name));
+          break;
+        case 'name-desc':
+          sortedStudents.sort((a, b) => b.name.localeCompare(a.name));
+          break;
+      }
+      
+      renderTags(sortedStudents);
+    }
+
+    // 渲染标签
+    function renderTags(studentsToRender) {
+      // 清空容器
+      elements.tagContainer.innerHTML = '';
+      
+      // 显示/隐藏空状态
+      if (studentsToRender.length === 0) {
+        elements.noTagsMessage.classList.remove('hidden');
+        elements.tagContainer.classList.add('hidden');
+      } else {
+        elements.noTagsMessage.classList.add('hidden');
+        elements.tagContainer.classList.remove('hidden');
+      }
+      
+      // 创建标签
+      studentsToRender.forEach(student => {
+        const tag = document.createElement('div');
+        tag.className = 'bg-gray-100 dark:bg-dark-100 hover:bg-gray-200 dark:hover:bg-dark-100 px-3 py-2 rounded-lg cursor-pointer transition-colors flex justify-between items-center';
+        
+        const tagText = document.createElement('div');
+        tagText.className = 'truncate';
+        tagText.innerHTML = `
+          <div class="font-medium">${student.name}</div>
+          <div class="text-sm text-gray-600 dark:text-gray-400 truncate">${student.idNumber}</div>
+        `;
+        
+        const applyBtn = document.createElement('button');
+        applyBtn.className = 'ml-2 text-primary hover:text-primary/80 transition-colors';
+        applyBtn.innerHTML = '<i class="fa fa-plus-circle"></i>';
+        applyBtn.title = '应用此命名';
+        
+        // 点击标签事件
+        tag.addEventListener('click', () => {
+          // 显示命名预览
+          elements.namingPreview.classList.remove('hidden');
+          elements.previewFilename.textContent = student.displayName;
+          
+          // 保存当前命名信息
+          state.currentNaming = student;
+        });
+        
+        tag.appendChild(tagText);
+        tag.appendChild(applyBtn);
+        elements.tagContainer.appendChild(tag);
+      });
+    }
+
+    // 应用命名
+    function applyNaming() {
+      if (!state.currentNaming || state.selectedImageIds.size === 0) return;
+      
+      const { id, name, idNumber, displayName } = state.currentNaming;
+      
+      // 为选中的图片应用命名
+      state.images.forEach(image => {
+        if (state.selectedImageIds.has(image.id)) {
+          image.studentId = id;
+          image.studentName = name;
+          image.studentIdNumber = idNumber;
+        }
+      });
+      
+      // 更新图片网格
+      updateImageGrid();
+      
+      // 隐藏命名预览
+      elements.namingPreview.classList.add('hidden');
+      
+      showNotification('成功', `已为 ${state.selectedImageIds.size} 张图片应用命名`, 'success');
+    }
+
+    // 导出图片
+    function exportImages() {
+      // 获取已命名的图片
+      const namedImages = state.images.filter(image => image.studentId);
+      if (namedImages.length === 0) {
+        showNotification('错误', '没有可导出的图片', 'error');
+        return;
+      }
+      
+      // 显示导出进度
+      elements.exportProgressContainer.classList.remove('hidden');
+      elements.exportStatusText.textContent = '正在准备导出...';
+      elements.exportPercentage.textContent = '0%';
+      elements.exportProgressBar.style.width = '0%';
+      
+      // 检查是否需要压缩为ZIP
+      if (elements.zipCompression.checked) {
+        exportAsZip(namedImages);
+      } else {
+        exportAsIndividualFiles(namedImages);
+      }
+    }
+
+    // 导出为ZIP文件
+    function exportAsZip(images) {
+      const zip = new JSZip();
+      const zipName = elements.zipFilename.value.trim() || '重命名图片';
+      let completed = 0;
+      const total = images.length;
+      
+      images.forEach((image, index) => {
+        // 获取文件扩展名
+        const ext = image.name.split('.').pop().toLowerCase();
+        
+        // 创建新文件名
+        const fileName = `${image.studentName}-${image.studentIdNumber}.${ext}`;
+        
+        // 使用原始图片数据导出
+        fetch(image.originalSrc || image.src)
+        .then(res => res.blob())
+          .then(blob => {
+            // 添加到ZIP
+            zip.file(fileName, blob);
+            
+            // 更新进度
+            completed++;
+            const progress = Math.round((completed / total) * 100);
+            elements.exportPercentage.textContent = `${progress}%`;
+            elements.exportProgressBar.style.width = `${progress}%`;
+            elements.exportStatusText.textContent = `正在处理 ${completed}/${total} 张图片`;
+            
+            // 全部完成
+            if (completed === total) {
+              elements.exportStatusText.textContent = '正在生成ZIP文件...';
+              
+              // 生成ZIP文件
+              zip.generateAsync({ type: 'blob' }, (metadata) => {
+                const zipProgress = Math.round(metadata.percent);
+                elements.exportPercentage.textContent = `${zipProgress}%`;
+                elements.exportProgressBar.style.width = `${zipProgress}%`;
+              }).then(content => {
+                // 隐藏进度条
+                elements.exportProgressContainer.classList.add('hidden');
+                
+                // 显示完成信息
+                elements.exportComplete.classList.remove('hidden');
+                
+                // 设置下载链接
+                elements.downloadLink.href = URL.createObjectURL(content);
+                elements.downloadLink.download = `${zipName}.zip`;
+                
+                showNotification('成功', '图片已成功导出为ZIP文件', 'success');
+              });
+            }
+          })
+          .catch(error => {
+            console.error('Error exporting image:', error);
+            showNotification('错误', `处理图片时发生错误: ${error.message}`, 'error');
+          });
+      });
+    }
+
+    // 导出为单个文件
+    function exportAsIndividualFiles(images) {
+      // 由于浏览器限制，我们只能逐个下载文件
+      images.forEach((image, index) => {
+        // 更新进度
+        const progress = Math.round(((index + 1) / images.length) * 100);
+        elements.exportPercentage.textContent = `${progress}%`;
+        elements.exportProgressBar.style.width = `${progress}%`;
+        elements.exportStatusText.textContent = `正在下载 ${index + 1}/${images.length} 张图片`;
+        
+        // 获取文件扩展名
+        const ext = image.name.split('.').pop().toLowerCase();
+        
+        // 创建新文件名
+        const fileName = `${image.studentName}-${image.studentIdNumber}.${ext}`;
+        
+        // 创建下载链接并触发下载
+          const link = document.createElement('a');
+          link.href = image.originalSrc || image.src;
+          link.download = fileName;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        
+        // 最后一个文件
+        if (index === images.length - 1) {
+          // 隐藏进度条
+          setTimeout(() => {
+            elements.exportProgressContainer.classList.add('hidden');
+            
+            // 显示完成信息
+            elements.exportComplete.classList.remove('hidden');
+            
+            // 更新下载链接文本
+            elements.downloadLink.textContent = '下载完成';
+            elements.downloadLink.href = '#';
+            elements.downloadLink.removeAttribute('download');
+            
+            showNotification('成功', '图片已成功导出', 'success');
+          }, 1000);
+        }
+      });
+    }
+
+    // 重新开始流程
+    function restartProcess() {
+      // 重置状态
+      state.step = 1;
+      state.tableData = null;
+      state.fileName = null;
+      state.nameField = '';
+      state.idField = '';
+      state.students = [];
+      state.images = [];
+      state.selectedImageIds.clear();
+      state.currentNaming = null;
+      
+      // 重置UI
+      elements.tableFileInput.value = '';
+      elements.tableProcessingArea.classList.add('hidden');
+      elements.tableUploadArea.classList.remove('hidden');
+      elements.nameField.innerHTML = '<option value="">-- 选择字段 --</option>';
+      elements.idField.innerHTML = '<option value="">-- 选择字段 --</option>';
+      elements.tableHeader.innerHTML = '';
+      elements.tableBody.innerHTML = '';
+      elements.proceedToStep2.disabled = true;
+      
+      elements.imageFileInput.value = '';
+      updateImageGrid();
+      
+      elements.tagContainer.innerHTML = '';
+      elements.tagSearch.value = '';
+      
+      elements.exportComplete.classList.add('hidden');
+      
+      // 更新步骤UI
+      updateStepUI();
+      
+      showNotification('信息', '流程已重置，可重新开始', 'info');
+    }
+
+    // 切换到指定步骤
+    function goToStep(step) {
+      state.step = step;
+      updateStepUI();
+      
+      // 特殊处理
+      if (step === 3) {
+        // 渲染学生标签
+        renderTags(state.students);
+      } else if (step === 4) {
+        // 重置导出完成状态
+        elements.exportComplete.classList.add('hidden');
+      }
+    }
+
+    // 更新步骤UI
+    function updateStepUI() {
+      // 隐藏所有步骤
+      elements.step1.classList.add('hidden');
+      elements.step2.classList.add('hidden');
+      elements.step3.classList.add('hidden');
+      elements.step4.classList.add('hidden');
+      
+      // 重置所有指示器
+      elements.step1Indicator.className = 'w-8 h-8 rounded-full bg-gray-200 dark:bg-dark-100 text-gray-600 dark:text-gray-400 flex items-center justify-center';
+      elements.step2Indicator.className = 'w-8 h-8 rounded-full bg-gray-200 dark:bg-dark-100 text-gray-600 dark:text-gray-400 flex items-center justify-center';
+      elements.step3Indicator.className = 'w-8 h-8 rounded-full bg-gray-200 dark:bg-dark-100 text-gray-600 dark:text-gray-400 flex items-center justify-center';
+      elements.step4Indicator.className = 'w-8 h-8 rounded-full bg-gray-200 dark:bg-dark-100 text-gray-600 dark:text-gray-400 flex items-center justify-center';
+      
+      elements.line1.className = 'h-1 flex-1 bg-gray-200 dark:bg-dark-100';
+      elements.line2.className = 'h-1 flex-1 bg-gray-200 dark:bg-dark-100';
+      elements.line3.className = 'h-1 flex-1 bg-gray-200 dark:bg-dark-100';
+      
+      elements.step1Text.className = 'font-medium text-gray-600 dark:text-gray-400';
+      elements.step2Text.className = 'font-medium text-gray-600 dark:text-gray-400';
+      elements.step3Text.className = 'font-medium text-gray-600 dark:text-gray-400';
+      elements.step4Text.className = 'font-medium text-gray-600 dark:text-gray-400';
+      
+      // 显示当前步骤并更新指示器
+      switch (state.step) {
+        case 1:
+          elements.step1.classList.remove('hidden');
+          elements.step1Indicator.className = 'w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center';
+          elements.step1Text.className = 'font-medium text-primary';
+          break;
+        case 2:
+          elements.step2.classList.remove('hidden');
+          elements.step1Indicator.className = 'w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center';
+          elements.step2Indicator.className = 'w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center';
+          elements.line1.className = 'h-1 flex-1 bg-primary';
+          elements.step1Text.className = 'font-medium text-primary';
+          elements.step2Text.className = 'font-medium text-primary';
+          break;
+        case 3:
+          elements.step3.classList.remove('hidden');
+          elements.step1Indicator.className = 'w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center';
+          elements.step2Indicator.className = 'w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center';
+          elements.step3Indicator.className = 'w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center';
+          elements.line1.className = 'h-1 flex-1 bg-primary';
+          elements.line2.className = 'h-1 flex-1 bg-primary';
+          elements.step1Text.className = 'font-medium text-primary';
+          elements.step2Text.className = 'font-medium text-primary';
+          elements.step3Text.className = 'font-medium text-primary';
+          break;
+        case 4:
+          elements.step4.classList.remove('hidden');
+          elements.step1Indicator.className = 'w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center';
+          elements.step2Indicator.className = 'w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center';
+          elements.step3Indicator.className = 'w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center';
+          elements.step4Indicator.className = 'w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center';
+          elements.line1.className = 'h-1 flex-1 bg-primary';
+          elements.line2.className = 'h-1 flex-1 bg-primary';
+          elements.line3.className = 'h-1 flex-1 bg-primary';
+          elements.step1Text.className = 'font-medium text-primary';
+          elements.step2Text.className = 'font-medium text-primary';
+          elements.step3Text.className = 'font-medium text-primary';
+          elements.step4Text.className = 'font-medium text-primary';
+          break;
+      }
+      
+      // 隐藏欢迎消息（如果不是第一步）
+      elements.welcomeMessage.classList.toggle('hidden', state.step !== 1);
+    }
+
+    // 切换主题
+    function toggleTheme() {
+      if (document.documentElement.classList.contains('dark')) {
+        document.documentElement.classList.remove('dark');
+        localStorage.theme = 'light';
+      } else {
+        document.documentElement.classList.add('dark');
+        localStorage.theme = 'dark';
+      }
+    }
+
+    // 显示通知
+    function showNotification(title, message, type = 'info') {
+      // 设置通知内容
+      elements.notificationTitle.textContent = title;
+      elements.notificationMessage.textContent = message;
+      
+      // 设置通知图标
+      elements.notificationIcon.className = '';
+      switch (type) {
+        case 'success':
+          elements.notificationIcon.className = 'fa fa-check-circle text-green-500 text-xl';
+          break;
+        case 'error':
+          elements.notificationIcon.className = 'fa fa-exclamation-circle text-red-500 text-xl';
+          break;
+        case 'warning':
+          elements.notificationIcon.className = 'fa fa-exclamation-triangle text-yellow-500 text-xl';
+          break;
+        default:
+          elements.notificationIcon.className = 'fa fa-info-circle text-blue-500 text-xl';
+      }
+      
+      // 显示通知
+      elements.notification.classList.remove('translate-y-20', 'opacity-0');
+      elements.notification.classList.add('translate-y-0', 'opacity-100');
+      
+      // 3秒后自动隐藏
+      setTimeout(hideNotification, 3000);
+    }
+
+    // 隐藏通知
+    function hideNotification() {
+      elements.notification.classList.remove('translate-y-0', 'opacity-100');
+      elements.notification.classList.add('translate-y-20', 'opacity-0');
+    }
+
+    // 初始化应用
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "batch-image-renamer",
+  "version": "1.0.0",
+  "description": "批量图片重命名工具 - 用于快速为图片批量添加学生姓名和ID信息",
+  "main": "index.html",
+  "scripts": {
+    "dev": "python -m http.server 8000",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": ["图片重命名", "批量处理", "学生信息"],
+  "author": "",
+  "license": "MIT"
+}
